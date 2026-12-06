@@ -1,0 +1,645 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+
+local lp = Players.LocalPlayer
+while not lp do
+	task.wait(0.1)
+	lp = Players.LocalPlayer
+end
+
+local pg = lp:FindFirstChildOfClass("PlayerGui") or lp:WaitForChild("PlayerGui", 15)
+if not pg then return end
+
+if pg:FindFirstChild("MatrixUI") then
+	pg.MatrixUI:Destroy()
+end
+
+local function playJoinSound()
+	pcall(function()
+		local soundIds = {
+			"rbxassetid://6895079853",
+			"rbxassetid://9065067289",
+			"rbxassetid://5357164886",
+			"rbxassetid://6026984224"
+		}
+
+		for _, id in ipairs(soundIds) do
+			local okPlay = false
+			pcall(function()
+				local s = Instance.new("Sound")
+				s.Name = "MatrixJoinSound"
+				s.SoundId = id
+				s.Volume = 1
+				s.Parent = SoundService
+
+				if not s.IsLoaded then
+					s.Loaded:Wait()
+				end
+				if s.TimeLength > 0 then
+					s:Play()
+					okPlay = true
+				end
+				task.delay(2.5, function()
+					pcall(function()
+						s:Stop()
+						s:Destroy()
+					end)
+				end)
+			end)
+			if okPlay then
+				break
+			end
+		end
+	end)
+end
+
+task.spawn(playJoinSound)
+
+local borderColor = Color3.fromRGB(15, 65, 165)
+local dotColor = Color3.fromRGB(70, 190, 255)
+local function addThinBlueBorder(inst, thickness, transparency)
+	pcall(function()
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = borderColor
+		stroke.Thickness = thickness or 1
+		stroke.Transparency = transparency or 0.2
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = inst
+	end)
+end
+
+local g = Instance.new("ScreenGui")
+g.Name = "MatrixUI"
+g.ResetOnSpawn = false
+g.Parent = pg
+
+local b = Instance.new("TextButton")
+b.Size = UDim2.new(0, 110, 0, 32)
+b.Position = UDim2.new(0, 15, 0, 60)
+b.BackgroundColor3 = Color3.fromRGB(14, 14, 20)
+b.TextColor3 = Color3.new(1, 1, 1)
+b.Font = Enum.Font.Code
+b.TextSize = 12
+b.Text = "matrix"
+b.Active = true
+b.ClipsDescendants = true
+b.Parent = g
+addThinBlueBorder(b, 1, 0.2)
+
+local holdBar = Instance.new("Frame")
+holdBar.Size = UDim2.new(0, 0, 0, 4)
+holdBar.Position = UDim2.new(0, 0, 1, -4)
+holdBar.BackgroundColor3 = Color3.fromRGB(0, 140, 255)
+holdBar.BorderSizePixel = 0
+holdBar.Visible = false
+holdBar.ZIndex = 3
+holdBar.Parent = b
+
+local f = Instance.new("Frame")
+f.Size = UDim2.new(0, 280, 0, 224)
+f.Position = UDim2.new(0, 15, 0, 98)
+f.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+f.BackgroundTransparency = 0.08
+f.ClipsDescendants = true
+f.Visible = false
+f.Parent = g
+addThinBlueBorder(f, 1, 0.2)
+
+local dotsLayer = Instance.new("Frame")
+dotsLayer.Size = UDim2.new(1, 0, 1, 0)
+dotsLayer.BackgroundTransparency = 1
+dotsLayer.ClipsDescendants = true
+dotsLayer.ZIndex = 1
+dotsLayer.Parent = f
+
+local dots = {}
+for i = 1, 35 do
+	local d = Instance.new("Frame")
+	local sz = (i % 2 == 0) and 2 or 1
+	d.Size = UDim2.new(0, sz, 0, sz)
+	local x = math.random(4, 94) / 100
+	local y = math.random(6, 92) / 100
+	d.Position = UDim2.new(x, 0, y, 0)
+	d.BackgroundColor3 = dotColor
+	d.BackgroundTransparency = 0.65 + ((i % 3) * 0.065)
+	d.BorderSizePixel = 0
+	d.ZIndex = 1
+	d.Parent = dotsLayer
+	table.insert(dots, {
+		frame = d,
+		x = x,
+		y = y,
+		vx = ((i % 2 == 0) and 1 or -1) * (0.004 + (i % 4) * 0.0015),
+		vy = ((i % 3 == 0) and -1 or 1) * (0.003 + (i % 3) * 0.0015)
+	})
+end
+
+task.spawn(function()
+	while g.Parent do
+		task.wait(0.05)
+		pcall(function()
+			for _, item in ipairs(dots) do
+				local dot = item.frame
+				if dot and dot.Parent then
+					item.x = item.x + item.vx
+					item.y = item.y + item.vy
+					if item.x > 0.96 or item.x < 0.02 then item.vx = -item.vx end
+					if item.y > 0.94 or item.y < 0.03 then item.vy = -item.vy end
+					dot.Position = UDim2.new(item.x, 0, item.y, 0)
+				end
+			end
+		end)
+	end
+end)
+
+local confirmFrame = Instance.new("Frame")
+confirmFrame.Size = UDim2.new(1, -16, 1, -16)
+confirmFrame.Position = UDim2.new(0, 8, 0, 8)
+confirmFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 18)
+confirmFrame.BackgroundTransparency = 0.05
+confirmFrame.Visible = false
+confirmFrame.ZIndex = 5
+confirmFrame.Parent = f
+addThinBlueBorder(confirmFrame, 1, 0.2)
+
+local confirmLabel = Instance.new("TextLabel")
+confirmLabel.Size = UDim2.new(1, -16, 1, -54)
+confirmLabel.Position = UDim2.new(0, 8, 0, 8)
+confirmLabel.BackgroundTransparency = 1
+confirmLabel.TextColor3 = Color3.new(1, 1, 1)
+confirmLabel.Font = Enum.Font.Code
+confirmLabel.TextSize = 12
+confirmLabel.TextWrapped = true
+confirmLabel.Text = "This section has several tips for mobile gamers to have almost the same advantages as PC users."
+confirmLabel.ZIndex = 6
+confirmLabel.Parent = confirmFrame
+
+local confirmBtn = Instance.new("TextButton")
+confirmBtn.Size = UDim2.new(1, -16, 0, 32)
+confirmBtn.Position = UDim2.new(0, 8, 1, -40)
+confirmBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
+confirmBtn.TextColor3 = Color3.new(1, 1, 1)
+confirmBtn.Font = Enum.Font.Code
+confirmBtn.TextSize = 12
+confirmBtn.Text = "!CONFIRM!"
+confirmBtn.ZIndex = 6
+confirmBtn.Parent = confirmFrame
+addThinBlueBorder(confirmBtn, 1, 0.2)
+
+local confirmed = false
+local hiddenByHold = false
+local holdToken = 0
+local holdCompleted = false
+local restoring = false
+local lockedPos = b.Position
+local pressStartPos = nil
+local btnStartPos = nil
+local draggingBtn = false
+local didDrag = false
+local activeTween = nil
+
+local function syncMenuPos()
+	f.Position = UDim2.new(b.Position.X.Scale, b.Position.X.Offset, b.Position.Y.Scale, b.Position.Y.Offset + 38)
+end
+
+local function cancelHold()
+	holdToken = holdToken + 1
+	if activeTween then
+		pcall(function() activeTween:Cancel() end)
+		activeTween = nil
+	end
+	holdBar.Visible = false
+	holdBar.Size = UDim2.new(0, 0, 0, 4)
+end
+
+b.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if hiddenByHold then
+			if restoring then return end
+			restoring = true
+			task.spawn(function()
+				task.wait(1)
+				restoring = false
+				if hiddenByHold then
+					hiddenByHold = false
+					b.Position = lockedPos
+					syncMenuPos()
+					b.BackgroundTransparency = 0
+					b.TextTransparency = 0
+					b.Active = true
+				end
+			end)
+			return
+		end
+
+		holdCompleted = false
+		didDrag = false
+		draggingBtn = true
+		pressStartPos = input.Position
+		btnStartPos = b.Position
+		holdToken = holdToken + 1
+		local token = holdToken
+
+		holdBar.Size = UDim2.new(0, 0, 0, 4)
+		holdBar.Visible = true
+		activeTween = TweenService:Create(holdBar, TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
+			Size = UDim2.new(1, 0, 0, 4)
+		})
+		activeTween:Play()
+
+		task.spawn(function()
+			task.wait(3)
+			if holdToken ~= token or not draggingBtn or didDrag then return end
+			holdCompleted = true
+			draggingBtn = false
+			activeTween = nil
+			holdBar.Visible = false
+			holdBar.Size = UDim2.new(0, 0, 0, 4)
+			hiddenByHold = true
+			lockedPos = b.Position
+			syncMenuPos()
+			f.Visible = false
+			confirmFrame.Visible = false
+			b.BackgroundTransparency = 1
+			b.TextTransparency = 1
+		end)
+	end
+end)
+
+b.InputChanged:Connect(function(input)
+	if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) and draggingBtn and pressStartPos and btnStartPos and not hiddenByHold then
+		local delta = input.Position - pressStartPos
+		if delta.Magnitude > 6 then
+			didDrag = true
+			cancelHold()
+			b.Position = UDim2.new(
+				btnStartPos.X.Scale,
+				btnStartPos.X.Offset + delta.X,
+				btnStartPos.Y.Scale,
+				btnStartPos.Y.Offset + delta.Y
+			)
+			lockedPos = b.Position
+			syncMenuPos()
+		end
+	end
+end)
+
+b.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		local wasDrag = didDrag
+		draggingBtn = false
+		pressStartPos = nil
+		btnStartPos = nil
+		if not holdCompleted then
+			cancelHold()
+		end
+		if not hiddenByHold and not wasDrag and not holdCompleted then
+			if not confirmed then
+				if f.Visible and confirmFrame.Visible then
+					f.Visible = false
+					confirmFrame.Visible = false
+				else
+					f.Visible = true
+					confirmFrame.Visible = true
+				end
+			else
+				f.Visible = not f.Visible
+			end
+		elseif holdCompleted then
+			holdCompleted = false
+		end
+	end
+end)
+
+confirmBtn.MouseButton1Click:Connect(function()
+	confirmed = true
+	confirmFrame.Visible = false
+	f.Visible = true
+end)
+
+local sBtn = Instance.new("TextButton")
+sBtn.Size = UDim2.new(1, -16, 0, 30)
+sBtn.Position = UDim2.new(0, 8, 0, 8)
+sBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
+sBtn.TextColor3 = Color3.new(1, 1, 1)
+sBtn.Font = Enum.Font.Code
+sBtn.TextSize = 12
+sBtn.Text = "SENSI"
+sBtn.ZIndex = 2
+sBtn.Parent = f
+addThinBlueBorder(sBtn, 1, 0.2)
+
+local sBox = Instance.new("Frame")
+sBox.Size = UDim2.new(1, -16, 0, 32)
+sBox.Position = UDim2.new(0, 8, 0, 41)
+sBox.BackgroundColor3 = Color3.fromRGB(14, 14, 20)
+sBox.Visible = false
+sBox.ZIndex = 2
+sBox.Parent = f
+addThinBlueBorder(sBox, 1, 0.2)
+
+local sM = Instance.new("TextButton")
+sM.Size = UDim2.new(0, 44, 1, -6)
+sM.Position = UDim2.new(0, 4, 0, 3)
+sM.BackgroundColor3 = Color3.fromRGB(28, 20, 24)
+sM.TextColor3 = Color3.new(1, 1, 1)
+sM.Font = Enum.Font.Code
+sM.TextSize = 14
+sM.Text = "-"
+sM.ZIndex = 3
+sM.Parent = sBox
+addThinBlueBorder(sM, 1, 0.2)
+
+local sL = Instance.new("TextLabel")
+sL.Size = UDim2.new(1, -104, 1, -6)
+sL.Position = UDim2.new(0, 52, 0, 3)
+sL.BackgroundTransparency = 1
+sL.TextColor3 = Color3.new(1, 1, 1)
+sL.Font = Enum.Font.Code
+sL.TextSize = 12
+sL.Text = "1.00x"
+sL.ZIndex = 3
+sL.Parent = sBox
+
+local sP = Instance.new("TextButton")
+sP.Size = UDim2.new(0, 44, 1, -6)
+sP.Position = UDim2.new(1, -48, 0, 3)
+sP.BackgroundColor3 = Color3.fromRGB(20, 28, 24)
+sP.TextColor3 = Color3.new(1, 1, 1)
+sP.Font = Enum.Font.Code
+sP.TextSize = 14
+sP.Text = "+"
+sP.ZIndex = 3
+sP.Parent = sBox
+addThinBlueBorder(sP, 1, 0.2)
+
+local fpsBtn = Instance.new("TextButton")
+fpsBtn.Size = UDim2.new(1, -16, 0, 30)
+fpsBtn.Position = UDim2.new(0, 8, 0, 82)
+fpsBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
+fpsBtn.TextColor3 = Color3.new(1, 1, 1)
+fpsBtn.Font = Enum.Font.Code
+fpsBtn.TextSize = 12
+fpsBtn.Text = "FPS BOOST"
+fpsBtn.ZIndex = 2
+fpsBtn.Parent = f
+addThinBlueBorder(fpsBtn, 1, 0.2)
+
+local buyBugBtn = Instance.new("TextButton")
+buyBugBtn.Size = UDim2.new(1, -16, 0, 30)
+buyBugBtn.Position = UDim2.new(0, 8, 0, 120)
+buyBugBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
+buyBugBtn.TextColor3 = Color3.new(1, 1, 1)
+buyBugBtn.Font = Enum.Font.Code
+buyBugBtn.TextSize = 12
+buyBugBtn.Text = "BUY AUTOMATIC"
+buyBugBtn.ZIndex = 2
+buyBugBtn.Parent = f
+addThinBlueBorder(buyBugBtn, 1, 0.2)
+
+local buyNotice = Instance.new("TextLabel")
+buyNotice.Size = UDim2.new(1, -16, 0, 42)
+buyNotice.Position = UDim2.new(0, 8, 0, 160)
+buyNotice.BackgroundColor3 = Color3.fromRGB(14, 14, 20)
+buyNotice.BackgroundTransparency = 1
+buyNotice.TextColor3 = Color3.new(1, 1, 1)
+buyNotice.TextTransparency = 1
+buyNotice.Font = Enum.Font.Code
+buyNotice.TextSize = 11
+buyNotice.TextWrapped = true
+buyNotice.Text = "This automatic purchase option can only be used with a knife in hand."
+buyNotice.Visible = false
+buyNotice.ZIndex = 4
+buyNotice.Parent = f
+addThinBlueBorder(buyNotice, 1, 0.2)
+
+local noticeShownOnce = false
+local function showBuyNoticeOnce()
+	if noticeShownOnce then return end
+	noticeShownOnce = true
+	task.spawn(function()
+		pcall(function()
+			buyNotice.Visible = true
+			buyNotice.BackgroundTransparency = 0.15
+			buyNotice.TextTransparency = 0
+			task.wait(5)
+			local fade = TweenService:Create(buyNotice, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundTransparency = 1,
+				TextTransparency = 1
+			})
+			fade:Play()
+			fade.Completed:Wait()
+			buyNotice.Visible = false
+		end)
+	end)
+end
+
+local sMult = 1.0
+local dragT, lastP = nil, nil
+local fpsOn = false
+local buyBugOn = false
+local savedLighting = nil
+local savedParts = {}
+local savedDecals = {}
+local savedEffects = {}
+
+local function hasKnifeEquipped()
+	local ok, res = pcall(function()
+		local ch = lp.Character
+		if not ch then return false end
+		local tool = ch:FindFirstChildOfClass("Tool")
+		if not tool then return false end
+		local n = string.lower(tool.Name)
+		return string.find(n, "knife", 1, true) ~= nil or string.find(n, "cuchillo", 1, true) ~= nil
+	end)
+	return ok and res or false
+end
+
+local function isCrouching()
+	local ok, res = pcall(function()
+		local ch = lp.Character
+		if not ch then return false end
+		local hum = ch:FindFirstChildOfClass("Humanoid")
+		if not hum then return false end
+		local state = hum:GetState()
+		return hum.HipHeight < 1.6 or hum.WalkSpeed <= 11 or state == Enum.HumanoidStateType.Physics or state == Enum.HumanoidStateType.PlatformStanding
+	end)
+	return ok and res or false
+end
+
+local function triggerNearbyShop()
+	pcall(function()
+		local ch = lp.Character
+		local root = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Head"))
+		if not root then return end
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			if obj:IsA("ClickDetector") then
+				local part = obj.Parent and (obj.Parent:IsA("BasePart") and obj.Parent or obj.Parent:FindFirstChildWhichIsA("BasePart", true))
+				if part and (part.Position - root.Position).Magnitude <= (obj.MaxActivationDistance or 32) + 12 then
+					if typeof(fireclickdetector) == "function" then
+						pcall(fireclickdetector, obj, 0)
+					end
+				end
+			elseif obj:IsA("ProximityPrompt") then
+				local part = obj.Parent and (obj.Parent:IsA("BasePart") and obj.Parent or obj.Parent:FindFirstChildWhichIsA("BasePart", true))
+				if part and (part.Position - root.Position).Magnitude <= (obj.MaxActivationDistance or 15) + 12 then
+					if typeof(fireproximityprompt) == "function" then
+						pcall(fireproximityprompt, obj)
+					end
+				end
+			end
+		end
+	end)
+end
+
+task.spawn(function()
+	while g and g.Parent do
+		task.wait(0.2)
+		pcall(function()
+			if buyBugOn and hasKnifeEquipped() and isCrouching() then
+				triggerNearbyShop()
+			end
+		end)
+	end
+end)
+
+local function enableFpsBoost()
+	pcall(function()
+		savedLighting = {
+			GlobalShadows = Lighting.GlobalShadows,
+			FogEnd = Lighting.FogEnd,
+			Effects = {}
+		}
+		for _, v in ipairs(Lighting:GetChildren()) do
+			if v:IsA("PostEffect") or v:IsA("Atmosphere") then
+				savedLighting.Effects[v] = v.Enabled
+				v.Enabled = false
+			end
+		end
+		Lighting.GlobalShadows = false
+		Lighting.FogEnd = 100000
+
+		savedParts = {}
+		savedDecals = {}
+		savedEffects = {}
+
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				savedParts[obj] = {
+					Material = obj.Material,
+					Reflectance = obj.Reflectance
+				}
+				obj.Material = Enum.Material.SmoothPlastic
+				obj.Reflectance = 0
+			elseif obj:IsA("Decal") or obj:IsA("Texture") then
+				savedDecals[obj] = obj.Transparency
+				obj.Transparency = 1
+			elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+				savedEffects[obj] = obj.Enabled
+				obj.Enabled = false
+			end
+		end
+	end)
+end
+
+local function disableFpsBoost()
+	pcall(function()
+		if savedLighting then
+			Lighting.GlobalShadows = savedLighting.GlobalShadows
+			Lighting.FogEnd = savedLighting.FogEnd
+			for v, wasEnabled in pairs(savedLighting.Effects or {}) do
+				if v and v.Parent then
+					v.Enabled = wasEnabled
+				end
+			end
+			savedLighting = nil
+		end
+
+		for obj, data in pairs(savedParts) do
+			if obj and obj.Parent then
+				obj.Material = data.Material
+				obj.Reflectance = data.Reflectance
+			end
+		end
+		savedParts = {}
+
+		for obj, oldTrans in pairs(savedDecals) do
+			if obj and obj.Parent then
+				obj.Transparency = oldTrans
+			end
+		end
+		savedDecals = {}
+
+		for obj, wasEnabled in pairs(savedEffects) do
+			if obj and obj.Parent then
+				obj.Enabled = wasEnabled
+			end
+		end
+		savedEffects = {}
+	end)
+end
+
+sBtn.MouseButton1Click:Connect(function()
+	sBox.Visible = not sBox.Visible
+	sBtn.Text = sBox.Visible and "SENSI [ON]" or "SENSI"
+end)
+sM.MouseButton1Click:Connect(function()
+	sMult = math.clamp(sMult - 0.15, 0.2, 4)
+	sL.Text = string.format("%.2fx", sMult)
+end)
+sP.MouseButton1Click:Connect(function()
+	sMult = math.clamp(sMult + 0.15, 0.2, 4)
+	sL.Text = string.format("%.2fx", sMult)
+end)
+
+fpsBtn.MouseButton1Click:Connect(function()
+	if not fpsOn then
+		fpsOn = true
+		fpsBtn.Text = "FPS BOOST [ON]"
+		task.spawn(enableFpsBoost)
+	else
+		fpsOn = false
+		fpsBtn.Text = "FPS BOOST"
+		task.spawn(disableFpsBoost)
+	end
+end)
+
+buyBugBtn.MouseButton1Click:Connect(function()
+	buyBugOn = not buyBugOn
+	buyBugBtn.Text = buyBugOn and "BUY AUTOMATIC [ON]" or "BUY AUTOMATIC"
+	if buyBugOn then
+		showBuyNoticeOnce()
+	end
+end)
+
+UserInputService.TouchStarted:Connect(function(t, gp)
+	if gp then return end
+	if not dragT and sMult ~= 1.0 then
+		dragT = t
+		lastP = t.Position
+	end
+end)
+
+UserInputService.TouchMoved:Connect(function(t)
+	if t == dragT and lastP and sMult ~= 1.0 then
+		local d = t.Position - lastP
+		lastP = t.Position
+		local cam = workspace.CurrentCamera
+		if cam and d.Magnitude < 180 then
+			pcall(function()
+				local fctr = (sMult - 1.0) * 0.0028
+				cam.CFrame = cam.CFrame * CFrame.Angles(-d.Y * fctr, -d.X * fctr, 0)
+			end)
+		end
+	end
+end)
+
+UserInputService.TouchEnded:Connect(function(t)
+	if t == dragT then
+		dragT = nil
+		lastP = nil
+	end
+end)
